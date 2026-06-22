@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>NVIDIA GPU Upgrade Advisor</title>
+<style>
+:root{
+  --g:#76b900;--g2:#5a8f00;--g3:#9fdc00;
+  --bg:#0a0a0a;--s1:#141414;--s2:#1c1c1c;--s3:#242424;--s4:#2e2e2e;
+  --brd:#2a2a2a;--brd2:#333;
+  --t:#f0f0f0;--tm:#999;--td:#555;--tb:#1a1a1a;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--t);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column;}
+
+/* ── Header ── */
+header{
+  background:linear-gradient(135deg,#0a0a0a 0%,#101a00 60%,#0d1f00 100%);
+  border-bottom:1px solid rgba(118,185,0,.25);
+  padding:20px 32px;display:flex;align-items:center;justify-content:space-between;
+  position:relative;overflow:hidden;
+}
+header::before{
+  content:'';position:absolute;inset:0;
+  background:url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Ccircle cx='20' cy='20' r='1' fill='%2376b900' fill-opacity='.08'/%3E%3C/g%3E%3C/svg%3E");
+  pointer-events:none;
+}
+.logo{display:flex;align-items:center;gap:14px;position:relative;}
+.logo svg{width:40px;height:40px;}
+.logo-text h1{font-size:1.15rem;font-weight:700;letter-spacing:.04em;color:var(--t);}
+.logo-text h1 span{color:var(--g);}
+.logo-text p{font-size:.7rem;color:var(--g);text-transform:uppercase;letter-spacing:.14em;font-weight:600;margin-top:1px;}
+.header-badge{font-size:.68rem;background:rgba(118,185,0,.12);border:1px solid rgba(118,185,0,.3);color:var(--g);padding:5px 12px;border-radius:20px;letter-spacing:.06em;font-weight:700;text-transform:uppercase;}
+
+/* ── Layout ── */
+main{flex:1;max-width:980px;width:100%;margin:0 auto;padding:36px 20px;}
+
+/* ── Step bar ── */
+.steps{display:flex;margin-bottom:36px;}
+.step{flex:1;display:flex;align-items:center;gap:9px;padding:11px 14px;background:var(--s1);border:1px solid var(--brd);color:var(--td);font-size:.82rem;font-weight:500;cursor:default;position:relative;transition:color .2s,border-color .2s;}
+.step:not(:last-child)::after{content:'';position:absolute;right:-1px;top:50%;transform:translateY(-50%);width:0;height:0;border-top:13px solid transparent;border-bottom:13px solid transparent;border-left:11px solid var(--brd);z-index:2;}
+.step:not(:last-child)::before{content:'';position:absolute;right:-12px;top:50%;transform:translateY(-50%);width:0;height:0;border-top:13px solid transparent;border-bottom:13px solid transparent;border-left:11px solid var(--bg);z-index:3;}
+.step.active{color:var(--g);border-color:var(--g);}
+.step.done{color:var(--tm);}
+.step-num{width:20px;height:20px;border-radius:50%;background:var(--s4);display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:700;flex-shrink:0;}
+.step.active .step-num{background:var(--g);color:#000;}
+.step.done .step-num{background:var(--s4);color:var(--tm);}
+
+/* ── Panels ── */
+.panel{background:var(--s1);border:1px solid var(--brd);border-radius:8px;padding:26px;margin-bottom:20px;}
+.panel h2{font-size:.95rem;font-weight:700;margin-bottom:5px;}
+.panel .sub{font-size:.8rem;color:var(--tm);margin-bottom:18px;}
+
+/* ── Spec grid ── */
+.spec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px;margin-bottom:18px;}
+.spec-item{background:var(--s2);border:1px solid var(--brd);border-radius:6px;padding:12px 14px;}
+.spec-item label{font-size:.68rem;text-transform:uppercase;letter-spacing:.08em;color:var(--tm);display:block;margin-bottom:3px;}
+.spec-item .val{font-size:.88rem;font-weight:600;}
+.val.loading{color:var(--td);animation:pulse 1.5s ease-in-out infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── Buttons ── */
+.btn{background:var(--g);color:#000;border:none;border-radius:5px;padding:10px 22px;font-size:.86rem;font-weight:700;cursor:pointer;transition:background .15s,transform .1s;letter-spacing:.03em;}
+.btn:hover{background:var(--g3);}
+.btn:active{transform:scale(.98);}
+.btn-out{background:transparent;color:var(--tm);border:1px solid var(--brd);}
+.btn-out:hover{border-color:var(--tm);color:var(--t);background:transparent;}
+
+/* ── Select / Input ── */
+select,input[type=text]{width:100%;background:var(--s2);border:1px solid var(--brd);border-radius:5px;padding:10px 13px;color:var(--t);font-size:.86rem;outline:none;transition:border-color .15s;}
+select:focus,input[type=text]:focus{border-color:var(--g);}
+input[type=text]::placeholder{color:var(--td);}
+
+/* ── Game selector ── */
+.cat-tabs{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px;}
+.tab{padding:5px 13px;border-radius:20px;border:1px solid var(--brd);background:transparent;color:var(--tm);font-size:.78rem;cursor:pointer;transition:all .15s;}
+.tab:hover{border-color:var(--tm);color:var(--t);}
+.tab.active{background:var(--g);border-color:var(--g);color:#000;font-weight:700;}
+.games-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:9px;max-height:300px;overflow-y:auto;padding-right:4px;}
+.games-grid::-webkit-scrollbar{width:4px;}
+.games-grid::-webkit-scrollbar-thumb{background:var(--brd);border-radius:2px;}
+.game-card{background:var(--s2);border:2px solid var(--brd);border-radius:6px;padding:11px 9px;cursor:pointer;display:flex;flex-direction:column;gap:5px;user-select:none;transition:border-color .15s,background .15s;}
+.game-card:hover{border-color:var(--tm);}
+.game-card.selected{border-color:var(--g);background:rgba(118,185,0,.06);}
+.game-card .gi{font-size:1.5rem;}
+.game-card .gn{font-size:.76rem;font-weight:600;line-height:1.2;}
+.game-card .tags-row{display:flex;gap:4px;flex-wrap:wrap;margin-top:2px;}
+.game-card .gt{font-size:.64rem;background:var(--s4);padding:1px 5px;border-radius:2px;color:var(--tm);}
+.game-card .gt.dlss{background:rgba(118,185,0,.15);color:var(--g);border:1px solid rgba(118,185,0,.3);}
+.game-card .gt.reflex{background:rgba(0,160,255,.12);color:#5bc8ff;border:1px solid rgba(0,160,255,.3);}
+.game-card.selected .gt{background:rgba(118,185,0,.12);}
+.sel-summary{margin-top:14px;font-size:.8rem;color:var(--tm);}
+.sel-summary span{color:var(--g);font-weight:700;}
+
+/* ── Form Factor toggle ── */
+.ff-btn{flex:1;background:var(--s2);border:2px solid var(--brd);border-radius:7px;padding:16px 12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--t);transition:border-color .15s,background .15s;}
+.ff-btn:hover{border-color:var(--tm);}
+.ff-btn.active{border-color:var(--g);background:rgba(118,185,0,.06);}
+.ff-label{font-size:.9rem;font-weight:700;}
+.ff-sub{font-size:.7rem;color:var(--tm);}
+.ff-btn.active .ff-sub{color:var(--g);}
+
+/* ── Target display selects ── */
+.target-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.target-row label{font-size:.78rem;color:var(--tm);display:block;margin-bottom:5px;}
+
+/* ── Results - verdict ── */
+.verdict{display:flex;align-items:center;gap:12px;background:var(--s2);border:1px solid var(--brd);border-radius:7px;padding:14px 18px;margin-bottom:18px;font-size:.84rem;}
+.vi{font-size:1.4rem;}
+.vt strong{display:block;margin-bottom:1px;font-size:.92rem;}
+.vt span{color:var(--tm);}
+
+/* ── Tech Showcase ── */
+.tech-header{font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:var(--g);font-weight:700;margin-bottom:12px;}
+.tech-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-bottom:22px;}
+.tech-card{background:var(--s2);border:1px solid var(--brd);border-radius:7px;padding:16px;position:relative;overflow:hidden;}
+.tech-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--g2),var(--g),var(--g3));}
+.tech-card .tc-icon{width:36px;height:36px;margin-bottom:10px;}
+.tech-card .tc-name{font-size:.82rem;font-weight:700;margin-bottom:4px;}
+.tech-card .tc-desc{font-size:.75rem;color:var(--tm);line-height:1.5;margin-bottom:8px;}
+.tc-badge{font-size:.62rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;padding:2px 7px;border-radius:3px;}
+.tc-badge.exclusive{background:rgba(118,185,0,.15);color:var(--g);border:1px solid rgba(118,185,0,.3);}
+.tc-badge.supported{background:rgba(255,255,255,.06);color:var(--tm);border:1px solid var(--brd);}
+.tc-mult{font-size:1.5rem;font-weight:900;color:var(--g);line-height:1;margin-bottom:2px;}
+.tc-mult-label{font-size:.7rem;color:var(--tm);}
+
+/* ── FPS Comparison ── */
+.fps-panel{background:var(--s1);border:1px solid var(--brd);border-radius:8px;padding:20px;margin-bottom:22px;}
+.fps-game-block{margin-bottom:20px;}
+.fps-game-block:last-child{margin-bottom:0;}
+.fps-game-title{display:flex;align-items:center;gap:8px;margin-bottom:12px;}
+.fps-game-title .fgi{font-size:1.1rem;}
+.fps-game-title .fgn{font-size:.86rem;font-weight:700;}
+.fps-game-title .fgdlss{font-size:.65rem;font-weight:700;background:rgba(118,185,0,.15);color:var(--g);border:1px solid rgba(118,185,0,.35);padding:1px 7px;border-radius:3px;text-transform:uppercase;letter-spacing:.06em;}
+.fps-row{display:grid;grid-template-columns:160px 1fr 60px;align-items:center;gap:8px;margin-bottom:7px;}
+.fps-label{font-size:.75rem;color:var(--tm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.fps-bar-track{height:8px;background:var(--s4);border-radius:4px;overflow:hidden;}
+.fps-bar-fill{height:100%;border-radius:4px;transition:width 1s cubic-bezier(.25,.46,.45,.94);}
+.fps-bar-fill.current{background:var(--s4);border:1px solid var(--brd2);}
+.fps-bar-fill.native{background:linear-gradient(90deg,var(--g2),var(--g));}
+.fps-bar-fill.dlss{background:linear-gradient(90deg,var(--g),var(--g3));box-shadow:0 0 8px rgba(118,185,0,.4);}
+.fps-num{font-size:.8rem;font-weight:700;text-align:right;}
+.fps-num.current{color:var(--tm);}
+.fps-num.native{color:var(--t);}
+.fps-num.dlss{color:var(--g);}
+.fps-dlss-note{font-size:.7rem;color:var(--tm);margin-top:6px;padding-top:6px;border-top:1px solid var(--brd);}
+.fps-dlss-note span{color:var(--g);font-weight:700;}
+
+/* ── GPU Cards ── */
+.gpu-cards{display:grid;grid-template-columns:1fr;gap:18px;margin-bottom:22px;}
+.gpu-card{background:var(--s2);border:2px solid var(--brd);border-radius:10px;padding:26px;position:relative;overflow:hidden;transition:border-color .2s;}
+.gpu-card.top-pick{border-color:var(--g);box-shadow:0 0 28px rgba(118,185,0,.12);}
+.gpu-card.top-pick::before{content:'★ TOP PICK';position:absolute;top:0;right:0;background:var(--g);color:#000;font-size:.65rem;font-weight:900;padding:4px 14px;letter-spacing:.07em;border-bottom-left-radius:7px;}
+.gpu-card .inv-badge{display:inline-block;font-size:.65rem;font-weight:800;text-transform:uppercase;letter-spacing:.07em;background:rgba(118,185,0,.18);color:var(--g);border:1px solid rgba(118,185,0,.45);padding:3px 9px;border-radius:4px;margin-bottom:10px;}
+.gpu-card-inner{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start;}
+@media(max-width:600px){.gpu-card-inner{grid-template-columns:1fr;}}
+.gpu-family{font-size:.7rem;color:var(--g);font-weight:700;text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px;}
+.gpu-arch{font-size:.65rem;color:var(--td);text-transform:uppercase;letter-spacing:.06em;margin-bottom:12px;}
+.gpu-card h3{font-size:1.05rem;font-weight:800;margin-bottom:2px;}
+.gpu-stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:12px;}
+.gpu-stat{background:var(--s3);border-radius:5px;padding:8px 10px;}
+.gpu-stat label{font-size:.64rem;text-transform:uppercase;letter-spacing:.07em;color:var(--td);display:block;margin-bottom:2px;}
+.gpu-stat .sv{font-size:.82rem;font-weight:700;}
+.gpu-stat.wide{grid-column:span 2;}
+.gpu-stat.highlight{background:rgba(118,185,0,.07);border:1px solid rgba(118,185,0,.2);}
+.gpu-stat.highlight .sv{color:var(--g);}
+.perf-wrap{margin-bottom:12px;}
+.perf-wrap .pl{font-size:.7rem;color:var(--tm);display:flex;justify-content:space-between;margin-bottom:4px;}
+.perf-bar{height:5px;background:var(--s4);border-radius:3px;overflow:hidden;}
+.perf-bar-fill{height:100%;border-radius:3px;background:linear-gradient(90deg,var(--g2),var(--g));transition:width .9s ease;}
+.tags-wrap{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px;}
+.tag{font-size:.68rem;background:var(--s3);border:1px solid var(--brd2);border-radius:3px;padding:2px 7px;color:var(--tm);}
+.tag.hl{border-color:rgba(118,185,0,.4);color:var(--g);background:rgba(118,185,0,.07);}
+.gpu-price{font-size:1rem;font-weight:700;}
+.gpu-price small{font-size:.7rem;font-weight:400;color:var(--tm);margin-left:3px;}
+
+/* ── Reasoning ── */
+.reasoning{background:var(--s2);border:1px solid var(--brd);border-left:3px solid var(--g);border-radius:6px;padding:15px 17px;margin-bottom:22px;}
+.reasoning h3{font-size:.78rem;font-weight:700;color:var(--g);text-transform:uppercase;letter-spacing:.07em;margin-bottom:7px;}
+.reasoning p{font-size:.82rem;color:var(--tm);line-height:1.6;margin-bottom:5px;}
+.reasoning p:last-child{margin-bottom:0;}
+
+/* ── Nav ── */
+.nav{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;}
+.section{display:none;}
+.section.visible{display:block;}
+footer{text-align:center;padding:18px;font-size:.72rem;color:var(--td);border-top:1px solid var(--brd);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 4C11 4 4 20 4 20S11 36 20 36 36 20 36 20 29 4 20 4Z" fill="#76b900" fill-opacity=".12"/>
+      <path d="M20 4C11 4 4 20 4 20S11 36 20 36 36 20 36 20 29 4 20 4Z" stroke="#76b900" stroke-width="1.5"/>
+      <circle cx="20" cy="20" r="7" fill="#76b900"/>
+      <circle cx="22" cy="18" r="2.5" fill="#000"/>
+      <path d="M13 20 Q15 14 20 13" stroke="#76b900" stroke-width="1" fill="none" opacity=".6"/>
+    </svg>
+    <div class="logo-text">
+      <h1>NVIDIA <span>GPU Advisor</span></h1>
+      <p>Powered by Blackwell Architecture</p>
+    </div>
+  </div>
+  <div class="header-badge">RTX 50 Series · 2025–2026</div>
+</header>
+
+<main>
+  <div class="steps">
+    <div class="step active" id="step1"><div class="step-num">1</div> Detect Specs</div>
+    <div class="step" id="step2"><div class="step-num">2</div> Select Games</div>
+    <div class="step" id="step3"><div class="step-num">3</div> Your Upgrade</div>
+  </div>
+
+  <!-- ═══ SECTION 1: Specs ═══ -->
+  <div class="section visible" id="section-specs">
+    <div class="panel">
+      <h2>Form Factor</h2>
+      <p class="sub">Select your platform first — this determines which RTX 50 Series GPUs are recommended.</p>
+      <div style="display:flex;gap:12px;">
+        <button id="ff-desktop" class="ff-btn" onclick="setFormFactor(false)">
+          <span style="font-size:1.6rem">🖥️</span>
+          <span class="ff-label">Desktop</span>
+          <span class="ff-sub">Discrete PCIe GPU</span>
+        </button>
+        <button id="ff-laptop" class="ff-btn" onclick="setFormFactor(true)">
+          <span style="font-size:1.6rem">💻</span>
+          <span class="ff-label">Laptop</span>
+          <span class="ff-sub">Mobile / MXM GPU</span>
+        </button>
+      </div>
+      <div id="ff-note" style="font-size:.75rem;color:var(--td);margin-top:10px">Auto-detecting…</div>
+    </div>
+    <div class="panel">
+      <h2>Your System Specs</h2>
+      <p class="sub">Detected automatically from your browser. Click Re-detect to refresh.</p>
+      <div class="spec-grid" id="spec-grid"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <button class="btn" onclick="detectSpecs()">↻ Re-detect</button>
+        <span style="font-size:.75rem;color:var(--td)">Uses WebGPU → WebGL for discrete GPU detection</span>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Current GPU</h2>
+      <p class="sub">Auto-detected below. Override manually if needed — used to calculate your upgrade delta.</p>
+      <select id="current-gpu">
+        <option value="">— Select your GPU —</option>
+        <optgroup label="NVIDIA GeForce RTX 50 Series">
+          <option value="rtx5090">GeForce RTX 5090</option>
+          <option value="rtx5080">GeForce RTX 5080</option>
+          <option value="rtx5070ti">GeForce RTX 5070 Ti</option>
+          <option value="rtx5070">GeForce RTX 5070</option>
+          <option value="rtx5060ti">GeForce RTX 5060 Ti 16GB</option>
+          <option value="rtx5060ti8">GeForce RTX 5060 Ti 8GB</option>
+          <option value="rtx5060">GeForce RTX 5060</option>
+          <option value="rtx5050">GeForce RTX 5050</option>
+        </optgroup>
+        <optgroup label="NVIDIA GeForce RTX 40 Series">
+          <option value="rtx4090">GeForce RTX 4090</option>
+          <option value="rtx4080super">GeForce RTX 4080 SUPER</option>
+          <option value="rtx4080">GeForce RTX 4080</option>
+          <option value="rtx4070tisuper">GeForce RTX 4070 Ti SUPER</option>
+          <option value="rtx4070ti">GeForce RTX 4070 Ti</option>
+          <option value="rtx4070super">GeForce RTX 4070 SUPER</option>
+          <option value="rtx4070">GeForce RTX 4070</option>
+          <option value="rtx4060ti">GeForce RTX 4060 Ti</option>
+          <option value="rtx4060">GeForce RTX 4060</option>
+        </optgroup>
+        <optgroup label="NVIDIA GeForce RTX 30 Series">
+          <option value="rtx3090ti">GeForce RTX 3090 Ti</option>
+          <option value="rtx3090">GeForce RTX 3090</option>
+          <option value="rtx3080ti">GeForce RTX 3080 Ti</option>
+          <option value="rtx3080">GeForce RTX 3080</option>
+          <option value="rtx3070ti">GeForce RTX 3070 Ti</option>
+          <option value="rtx3070">GeForce RTX 3070</option>
+          <option value="rtx3060ti">GeForce RTX 3060 Ti</option>
+          <option value="rtx3060">GeForce RTX 3060</option>
+          <option value="rtx3050">GeForce RTX 3050</option>
+        </optgroup>
+        <optgroup label="NVIDIA GeForce RTX 20 Series">
+          <option value="rtx2080ti">GeForce RTX 2080 Ti</option>
+          <option value="rtx2080super">GeForce RTX 2080 SUPER</option>
+          <option value="rtx2080">GeForce RTX 2080</option>
+          <option value="rtx2070super">GeForce RTX 2070 SUPER</option>
+          <option value="rtx2070">GeForce RTX 2070</option>
+          <option value="rtx2060super">GeForce RTX 2060 SUPER</option>
+          <option value="rtx2060">GeForce RTX 2060</option>
+        </optgroup>
+        <optgroup label="NVIDIA GeForce GTX 16 Series">
+          <option value="gtx1660ti">GeForce GTX 1660 Ti</option>
+          <option value="gtx1660super">GeForce GTX 1660 SUPER</option>
+          <option value="gtx1660">GeForce GTX 1660</option>
+          <option value="gtx1650super">GeForce GTX 1650 SUPER</option>
+          <option value="gtx1650">GeForce GTX 1650</option>
+        </optgroup>
+        <optgroup label="NVIDIA GeForce GTX 10 Series">
+          <option value="gtx1080ti">GeForce GTX 1080 Ti</option>
+          <option value="gtx1080">GeForce GTX 1080</option>
+          <option value="gtx1070ti">GeForce GTX 1070 Ti</option>
+          <option value="gtx1070">GeForce GTX 1070</option>
+          <option value="gtx1060">GeForce GTX 1060 6GB</option>
+          <option value="gtx1060_3">GeForce GTX 1060 3GB</option>
+          <option value="gtx1050ti">GeForce GTX 1050 Ti</option>
+          <option value="gtx1050">GeForce GTX 1050</option>
+        </optgroup>
+        <optgroup label="AMD Radeon RX 7000">
+          <option value="amd-rx7900xtx">Radeon RX 7900 XTX</option>
+          <option value="amd-rx7900xt">Radeon RX 7900 XT</option>
+          <option value="amd-rx7800xt">Radeon RX 7800 XT</option>
+          <option value="amd-rx7700xt">Radeon RX 7700 XT</option>
+          <option value="amd-rx7600">Radeon RX 7600</option>
+        </optgroup>
+        <optgroup label="AMD Radeon RX 6000">
+          <option value="amd-rx6800xt">Radeon RX 6800 XT</option>
+          <option value="amd-rx6700xt">Radeon RX 6700 XT</option>
+        </optgroup>
+        <optgroup label="Intel Arc">
+          <option value="intel-b580">Intel Arc B580</option>
+          <option value="intel-a770">Intel Arc A770</option>
+          <option value="intel-a750">Intel Arc A750</option>
+        </optgroup>
+        <!-- ── Laptop – RTX 40 ── -->
+        <optgroup label="NVIDIA Laptop – RTX 40 Series">
+          <option value="rtx4090laptop">GeForce RTX 4090 Laptop GPU</option>
+          <option value="rtx4080laptop">GeForce RTX 4080 Laptop GPU</option>
+          <option value="rtx4070tilapt">GeForce RTX 4070 Ti Laptop GPU</option>
+          <option value="rtx4070laptop">GeForce RTX 4070 Laptop GPU</option>
+          <option value="rtx4060tilapt">GeForce RTX 4060 Ti Laptop GPU</option>
+          <option value="rtx4060laptop">GeForce RTX 4060 Laptop GPU</option>
+          <option value="rtx4050laptop">GeForce RTX 4050 Laptop GPU</option>
+        </optgroup>
+        <!-- ── Laptop – RTX 30 ── -->
+        <optgroup label="NVIDIA Laptop – RTX 30 Series">
+          <option value="rtx3080tilapt">GeForce RTX 3080 Ti Laptop GPU</option>
+          <option value="rtx3080laptop">GeForce RTX 3080 Laptop GPU</option>
+          <option value="rtx3070tilapt">GeForce RTX 3070 Ti Laptop GPU</option>
+          <option value="rtx3070laptop">GeForce RTX 3070 Laptop GPU</option>
+          <option value="rtx3060laptop">GeForce RTX 3060 Laptop GPU</option>
+        </optgroup>
+        <optgroup label="Other / Integrated">
+          <option value="integrated">Integrated / No dedicated GPU</option>
+          <option value="other-old">Other older GPU</option>
+        </optgroup>
+      </select>
+      <div id="gpu-badge" style="font-size:.76rem;margin-top:7px;color:var(--td)">Detecting…</div>
+    </div>
+    <div class="nav">
+      <button class="btn" onclick="goTo(2)">Next: Select Games →</button>
+    </div>
+  </div>
+
+  <!-- ═══ SECTION 2: Games ═══ -->
+  <div class="section" id="section-games">
+    <div class="panel">
+      <h2>What do you play?</h2>
+      <p class="sub">Select your titles — we use this to estimate FPS gains and DLSS benefits.</p>
+      <input type="text" placeholder="Search…" id="game-search" oninput="renderGames()" style="margin-bottom:12px;"/>
+      <div class="cat-tabs" id="cat-tabs"></div>
+      <div class="games-grid" id="games-grid"></div>
+      <div class="sel-summary" id="sel-summary">0 selected</div>
+    </div>
+    <div class="panel">
+      <h2>Target Display</h2>
+      <p class="sub">Your resolution and quality goal drives the recommendation.</p>
+      <div class="target-row">
+        <div>
+          <label>Resolution</label>
+          <select id="target-res">
+            <option value="1080p">1080p (Full HD)</option>
+            <option value="1440p" selected>1440p (QHD)</option>
+            <option value="4k">4K (Ultra HD)</option>
+          </select>
+        </div>
+        <div>
+          <label>Quality / Target</label>
+          <select id="target-quality">
+            <option value="high">High</option>
+            <option value="ultra" selected>Ultra / Max</option>
+            <option value="competitive">Competitive (Max FPS)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn btn-out" onclick="goTo(1)">← Back</button>
+      <button class="btn" onclick="generate()">Get Recommendation →</button>
+    </div>
+  </div>
+
+  <!-- ═══ SECTION 3: Results ═══ -->
+  <div class="section" id="section-results">
+    <div id="verdict-area"></div>
+
+    <!-- FPS Comparison -->
+    <div class="fps-panel" id="fps-panel">
+      <div class="tech-header">⚡ FPS Preview — Your Games</div>
+      <div id="fps-content"></div>
+    </div>
+
+    <!-- Tech Showcase -->
+    <div class="tech-header" style="margin-bottom:12px">🔬 RTX 50 Series Technology</div>
+    <div class="tech-grid" id="tech-grid"></div>
+
+    <!-- Reasoning -->
+    <div id="reasoning-area"></div>
+
+    <!-- GPU Cards -->
+    <div class="tech-header" style="margin-bottom:12px">🎮 Recommended GPUs</div>
+    <div class="gpu-cards" id="gpu-cards"></div>
+
+    <div class="nav">
+      <button class="btn btn-out" onclick="goTo(2)">← Change</button>
+      <button class="btn btn-out" onclick="goTo(1)">↺ Start Over</button>
+    </div>
+  </div>
+</main>
+
+<footer>Pricing shown is approximate MSRP. FPS estimates are based on GPU performance index and NVIDIA published data. Not an official NVIDIA product.</footer>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  GPU DATABASE  (score: RTX 3060 = 100 baseline)
+// ════════════════════════════════════════════════════════════
+const GPU_DB = {
+  integrated:     {name:'Integrated/iGPU',score:5,  vram:0, bw:0,   cuda:0,    tdp:0,  tflops:0,    ai:0,   rt:0},
+  'other-old':    {name:'Older GPU',       score:30, vram:4, bw:192, cuda:0,    tdp:75, tflops:4,    ai:0,   rt:0},
+  // GTX 10
+  gtx1050:        {name:'GTX 1050',        score:38, vram:2, bw:112, cuda:640,  tdp:75, tflops:1.8,  ai:0,   rt:0},
+  gtx1050ti:      {name:'GTX 1050 Ti',     score:45, vram:4, bw:112, cuda:768,  tdp:75, tflops:2.1,  ai:0,   rt:0},
+  gtx1060_3:      {name:'GTX 1060 3GB',    score:52, vram:3, bw:192, cuda:1152, tdp:120,tflops:3.9,  ai:0,   rt:0},
+  gtx1060:        {name:'GTX 1060 6GB',    score:58, vram:6, bw:192, cuda:1280, tdp:120,tflops:4.4,  ai:0,   rt:0},
+  gtx1070:        {name:'GTX 1070',        score:72, vram:8, bw:256, cuda:1920, tdp:150,tflops:6.5,  ai:0,   rt:0},
+  gtx1070ti:      {name:'GTX 1070 Ti',     score:80, vram:8, bw:256, cuda:2432, tdp:180,tflops:8.1,  ai:0,   rt:0},
+  gtx1080:        {name:'GTX 1080',        score:87, vram:8, bw:320, cuda:2560, tdp:180,tflops:8.9,  ai:0,   rt:0},
+  gtx1080ti:      {name:'GTX 1080 Ti',     score:100,vram:11,bw:484, cuda:3584, tdp:250,tflops:11.3, ai:0,   rt:0},
+  // GTX 16
+  gtx1650:        {name:'GTX 1650',        score:58, vram:4, bw:128, cuda:896,  tdp:75, tflops:2.9,  ai:0,   rt:0},
+  gtx1650super:   {name:'GTX 1650 SUPER',  score:68, vram:4, bw:192, cuda:1280, tdp:100,tflops:4.4,  ai:0,   rt:0},
+  gtx1660:        {name:'GTX 1660',        score:78, vram:6, bw:192, cuda:1408, tdp:120,tflops:5.0,  ai:0,   rt:0},
+  gtx1660super:   {name:'GTX 1660 SUPER',  score:84, vram:6, bw:336, cuda:1408, tdp:125,tflops:5.0,  ai:0,   rt:0},
+  gtx1660ti:      {name:'GTX 1660 Ti',     score:88, vram:6, bw:288, cuda:1536, tdp:120,tflops:5.4,  ai:0,   rt:0},
+  // RTX 20
+  rtx2060:        {name:'RTX 2060',        score:94, vram:6, bw:336, cuda:1920, tdp:160,tflops:6.5,  ai:57,  rt:25},
+  rtx2060super:   {name:'RTX 2060 SUPER',  score:102,vram:8, bw:448, cuda:2176, tdp:175,tflops:7.2,  ai:57,  rt:28},
+  rtx2070:        {name:'RTX 2070',        score:108,vram:8, bw:448, cuda:2304, tdp:175,tflops:7.5,  ai:57,  rt:29},
+  rtx2070super:   {name:'RTX 2070 SUPER',  score:118,vram:8, bw:448, cuda:2560, tdp:215,tflops:9.1,  ai:73,  rt:35},
+  rtx2080:        {name:'RTX 2080',        score:128,vram:8, bw:448, cuda:2944, tdp:215,tflops:10.0, ai:81,  rt:38},
+  rtx2080super:   {name:'RTX 2080 SUPER',  score:135,vram:8, bw:496, cuda:3072, tdp:250,tflops:11.2, ai:89,  rt:42},
+  rtx2080ti:      {name:'RTX 2080 Ti',     score:150,vram:11,bw:616, cuda:4352, tdp:250,tflops:13.4, ai:114, rt:53},
+  // RTX 30
+  rtx3050:        {name:'RTX 3050',        score:88, vram:8, bw:224, cuda:2560, tdp:130,tflops:9.1,  ai:181, rt:18},
+  rtx3060:        {name:'RTX 3060',        score:100,vram:12,bw:360, cuda:3584, tdp:170,tflops:12.7, ai:254, rt:25},
+  rtx3060ti:      {name:'RTX 3060 Ti',     score:120,vram:8, bw:448, cuda:4864, tdp:200,tflops:16.2, ai:325, rt:32},
+  rtx3070:        {name:'RTX 3070',        score:138,vram:8, bw:448, cuda:5888, tdp:220,tflops:20.4, ai:409, rt:40},
+  rtx3070ti:      {name:'RTX 3070 Ti',     score:145,vram:8, bw:608, cuda:6144, tdp:290,tflops:21.7, ai:434, rt:42},
+  rtx3080:        {name:'RTX 3080',        score:165,vram:10,bw:760, cuda:8704, tdp:320,tflops:29.8, ai:597, rt:58},
+  rtx3080ti:      {name:'RTX 3080 Ti',     score:178,vram:12,bw:912, cuda:10240,tdp:350,tflops:34.1, ai:683, rt:67},
+  rtx3090:        {name:'RTX 3090',        score:182,vram:24,bw:936, cuda:10496,tdp:350,tflops:35.6, ai:712, rt:70},
+  rtx3090ti:      {name:'RTX 3090 Ti',     score:193,vram:24,bw:1008,cuda:10752,tdp:450,tflops:40.0, ai:801, rt:78},
+  // RTX 40
+  rtx4060:        {name:'RTX 4060',        score:128,vram:8, bw:272, cuda:3072, tdp:115,tflops:15.1, ai:242, rt:29},
+  rtx4060ti:      {name:'RTX 4060 Ti',     score:148,vram:8, bw:288, cuda:4352, tdp:165,tflops:22.1, ai:354, rt:42},
+  rtx4070:        {name:'RTX 4070',        score:172,vram:12,bw:504, cuda:5888, tdp:200,tflops:29.1, ai:466, rt:57},
+  rtx4070super:   {name:'RTX 4070 SUPER',  score:188,vram:12,bw:504, cuda:7168, tdp:220,tflops:35.5, ai:568, rt:69},
+  rtx4070ti:      {name:'RTX 4070 Ti',     score:204,vram:12,bw:504, cuda:7680, tdp:285,tflops:40.1, ai:642, rt:78},
+  rtx4070tisuper: {name:'RTX 4070 Ti SUPER',score:218,vram:16,bw:672, cuda:8448, tdp:285,tflops:44.1, ai:706, rt:86},
+  rtx4080:        {name:'RTX 4080',        score:244,vram:16,bw:717, cuda:9728, tdp:320,tflops:48.7, ai:780, rt:95},
+  rtx4080super:   {name:'RTX 4080 SUPER',  score:258,vram:16,bw:736, cuda:10240,tdp:320,tflops:52.2, ai:836, rt:102},
+  rtx4090:        {name:'RTX 4090',        score:305,vram:24,bw:1008,cuda:16384,tdp:450,tflops:82.6, ai:1321,rt:161},
+  // RTX 50 (real specs from NVIDIA)
+  rtx5050:        {name:'RTX 5050',        score:128,vram:8, bw:336, cuda:2560, tdp:130,tflops:16.0, ai:460, rt:44,  gen5:true,price:299},
+  rtx5060:        {name:'RTX 5060',        score:158,vram:8, bw:448, cuda:3840, tdp:145,tflops:22.0, ai:614, rt:58,  gen5:true,price:299},
+  rtx5060ti8:     {name:'RTX 5060 Ti 8GB', score:172,vram:8, bw:448, cuda:4608, tdp:165,tflops:28.0, ai:720, rt:68,  gen5:true,price:379},
+  rtx5060ti:      {name:'RTX 5060 Ti 16GB',score:180,vram:16,bw:448, cuda:4608, tdp:180,tflops:30.0, ai:759, rt:72,  gen5:true,price:429},
+  rtx5070:        {name:'RTX 5070',        score:215,vram:12,bw:672, cuda:6144, tdp:250,tflops:37.0, ai:988, rt:94,  gen5:true},
+  rtx5070ti:      {name:'RTX 5070 Ti',     score:265,vram:16,bw:896, cuda:8960, tdp:300,tflops:48.0, ai:1406,rt:133, gen5:true},
+  rtx5080:        {name:'RTX 5080',        score:325,vram:16,bw:960, cuda:10752,tdp:360,tflops:69.0, ai:1801,rt:171, gen5:true},
+  rtx5090:        {name:'RTX 5090',        score:445,vram:32,bw:1792,cuda:21760,tdp:575,tflops:125.0,ai:3352,rt:318, gen5:true},
+  // AMD
+  'amd-rx7600':   {name:'RX 7600',    score:100,vram:8, bw:288, cuda:0,tdp:165,tflops:21.5,ai:0,rt:0},
+  'amd-rx7700xt': {name:'RX 7700 XT', score:142,vram:12,bw:432, cuda:0,tdp:245,tflops:35.2,ai:0,rt:0},
+  'amd-rx7800xt': {name:'RX 7800 XT', score:170,vram:16,bw:624, cuda:0,tdp:263,tflops:37.3,ai:0,rt:0},
+  'amd-rx7900xt': {name:'RX 7900 XT', score:234,vram:20,bw:800, cuda:0,tdp:315,tflops:51.5,ai:0,rt:0},
+  'amd-rx7900xtx':{name:'RX 7900 XTX',score:258,vram:24,bw:960, cuda:0,tdp:355,tflops:61.4,ai:0,rt:0},
+  'amd-rx6700xt': {name:'RX 6700 XT', score:132,vram:12,bw:384, cuda:0,tdp:230,tflops:20.6,ai:0,rt:0},
+  'amd-rx6800xt': {name:'RX 6800 XT', score:178,vram:16,bw:512, cuda:0,tdp:300,tflops:23.0,ai:0,rt:0},
+  'intel-a750':   {name:'Arc A750',   score:107,vram:8, bw:512, cuda:0,tdp:225,tflops:17.2,ai:0,rt:0},
+  'intel-a770':   {name:'Arc A770',   score:118,vram:16,bw:560, cuda:0,tdp:225,tflops:19.7,ai:0,rt:0},
+  'intel-b580':   {name:'Arc B580',   score:138,vram:12,bw:456, cuda:0,tdp:190,tflops:24.0,ai:0,rt:0},
+  // Laptop - existing
+  rtx3060laptop:  {name:'RTX 3060 Laptop GPU',    score:82, vram:6, bw:336,cuda:3840,tdp:115,tflops:10.9,ai:0,rt:0,laptop:true},
+  rtx3070laptop:  {name:'RTX 3070 Laptop GPU',    score:108,vram:8, bw:384,cuda:5120,tdp:140,tflops:16.6,ai:0,rt:0,laptop:true},
+  rtx3070tilapt:  {name:'RTX 3070 Ti Laptop GPU', score:118,vram:8, bw:384,cuda:5888,tdp:150,tflops:20.2,ai:0,rt:0,laptop:true},
+  rtx3080laptop:  {name:'RTX 3080 Laptop GPU',    score:145,vram:16,bw:512,cuda:6144,tdp:150,tflops:29.8,ai:0,rt:0,laptop:true},
+  rtx3080tilapt:  {name:'RTX 3080 Ti Laptop GPU', score:158,vram:16,bw:512,cuda:7424,tdp:150,tflops:33.0,ai:0,rt:0,laptop:true},
+  rtx4050laptop:  {name:'RTX 4050 Laptop GPU',    score:88, vram:6, bw:192,cuda:2560,tdp:115,tflops:7.4, ai:118,rt:0,laptop:true},
+  rtx4060laptop:  {name:'RTX 4060 Laptop GPU',    score:108,vram:8, bw:272,cuda:3072,tdp:115,tflops:15.1,ai:242,rt:0,laptop:true},
+  rtx4060tilapt:  {name:'RTX 4060 Ti Laptop GPU', score:120,vram:8, bw:288,cuda:4352,tdp:165,tflops:20.0,ai:320,rt:0,laptop:true},
+  rtx4070laptop:  {name:'RTX 4070 Laptop GPU',    score:150,vram:8, bw:432,cuda:4608,tdp:140,tflops:22.0,ai:352,rt:0,laptop:true},
+  rtx4070tilapt:  {name:'RTX 4070 Ti Laptop GPU', score:192,vram:12,bw:576,cuda:5888,tdp:175,tflops:35.0,ai:560,rt:0,laptop:true},
+  rtx4080laptop:  {name:'RTX 4080 Laptop GPU',    score:212,vram:12,bw:576,cuda:7424,tdp:175,tflops:42.0,ai:672,rt:0,laptop:true},
+  rtx4090laptop:  {name:'RTX 4090 Laptop GPU',    score:248,vram:16,bw:576,cuda:9728,tdp:175,tflops:58.0,ai:928,rt:0,laptop:true},
+  // RTX 50 Laptop
+  rtx5060laptop:  {name:'RTX 5060 Laptop GPU',    score:138,vram:8, bw:288,cuda:3840,tdp:115,tflops:22.0,ai:614,rt:58, gen5:true,laptop:true},
+  rtx5070laptop:  {name:'RTX 5070 Laptop GPU',    score:188,vram:12,bw:432,cuda:5888,tdp:150,tflops:36.0,ai:940,rt:90, gen5:true,laptop:true},
+  rtx5070tilapt:  {name:'RTX 5070 Ti Laptop GPU', score:235,vram:16,bw:576,cuda:7680,tdp:175,tflops:50.0,ai:1280,rt:120,gen5:true,laptop:true},
+  rtx5080laptop:  {name:'RTX 5080 Laptop GPU',    score:288,vram:16,bw:576,cuda:10240,tdp:175,tflops:65.0,ai:1640,rt:155,gen5:true,laptop:true},
+  rtx5090laptop:  {name:'RTX 5090 Laptop GPU',    score:362,vram:24,bw:576,cuda:20480,tdp:175,tflops:92.0,ai:2340,rt:220,gen5:true,laptop:true},
+};
+
+// ════════════════════════════════════════════════════════════
+//  RTX 50 UPGRADE POOLS
+// ════════════════════════════════════════════════════════════
+
+// GPUs with high inventory — surface these preferentially
+const INVENTORY_PUSH = new Set(['rtx5050','rtx5060','rtx5060ti8']);
+
+const UPGRADE_GPUS = [
+  {id:'rtx5050',   features:['DLSS 4','Multi Frame Gen','NVIDIA Reflex'],         tags:['Entry RTX 50','1080p']},
+  {id:'rtx5060',   features:['DLSS 4','Multi Frame Gen','NVIDIA Reflex'],         tags:['Best Value','1080p Sweet Spot']},
+  {id:'rtx5060ti8',features:['DLSS 4','Multi Frame Gen','NVIDIA Reflex'],         tags:['Great Value','1080p–1440p']},
+  {id:'rtx5060ti', features:['DLSS 4','Multi Frame Gen','RT Cores 4th Gen'],      tags:['1440p Ready','16GB VRAM']},
+  {id:'rtx5070',   features:['DLSS 4','Multi Frame Gen','AI Rendering'],          tags:['1440p Sweet Spot']},
+  {id:'rtx5070ti', features:['DLSS 4','Multi Frame Gen','RT Overdrive'],          tags:['High-End 1440p','4K Ready']},
+  {id:'rtx5080',   features:['DLSS 4','Multi Frame Gen','1801 AI TOPS'],          tags:['4K Sweet Spot','Future-Proof']},
+  {id:'rtx5090',   features:['DLSS 4','Multi Frame Gen','Max AI','Creator Pro'],  tags:['Ultimate 4K+']},
+];
+const LAPTOP_UPGRADE_GPUS = [
+  {id:'rtx5060laptop', features:['DLSS 4','Multi Frame Gen','NVIDIA Reflex'],  tags:['Best Value Laptop','1080p']},
+  {id:'rtx5070laptop', features:['DLSS 4','Multi Frame Gen','AI Rendering'],   tags:['1440p Laptop']},
+  {id:'rtx5070tilapt', features:['DLSS 4','Multi Frame Gen','RT Overdrive'],   tags:['High-End Laptop']},
+  {id:'rtx5080laptop', features:['DLSS 4','Multi Frame Gen','RT Overdrive'],   tags:['Premium Laptop','4K Ready']},
+  {id:'rtx5090laptop', features:['DLSS 4','Multi Frame Gen','Max AI'],         tags:['Top Laptop GPU']},
+];
+
+// Upgrade path cap by GPU class → allowed RTX 50 IDs
+function getUpgradeCap(cls){
+  if(!cls)return null;
+  const n=parseInt(cls);
+  if(n<=50) return new Set(['rtx5050','rtx5060','rtx5060ti8','rtx5060ti','rtx5050laptop','rtx5060laptop']);
+  if(n===60) return new Set(['rtx5060','rtx5060ti8','rtx5060ti','rtx5070','rtx5060laptop','rtx5070laptop']);
+  if(n>=70&&n<80) return new Set(['rtx5070','rtx5070ti','rtx5080','rtx5070laptop','rtx5070tilapt','rtx5080laptop']);
+  return null; // 80+ → no cap
+}
+
+// ════════════════════════════════════════════════════════════
+//  GAMES (top 10)
+// ════════════════════════════════════════════════════════════
+const GAMES = [
+  {id:'cs2',           name:'CS2',                 icon:'💣',cat:'Esports',demand:'medium',dlss:false,reflex:true},
+  {id:'valorant',      name:'Valorant',            icon:'🔫',cat:'Esports',demand:'low',   dlss:false,reflex:true},
+  {id:'fortnite',      name:'Fortnite',            icon:'🎯',cat:'Esports',demand:'medium',dlss:true, reflex:true},
+  {id:'apex',          name:'Apex Legends',        icon:'🦊',cat:'Esports',demand:'medium',dlss:false,reflex:true},
+  {id:'lol',           name:'League of Legends',   icon:'🏆',cat:'Esports',demand:'low',   dlss:false,reflex:true},
+  {id:'gta6',          name:'GTA VI',              icon:'🏙️',cat:'AAA',    demand:'ultra', dlss:true},
+  {id:'cyberpunk',     name:'Cyberpunk 2077',      icon:'🌆',cat:'AAA',    demand:'ultra', dlss:true,rt:true},
+  {id:'elden-ring',    name:'Elden Ring',          icon:'⚔️',cat:'AAA',    demand:'high',  dlss:false},
+  {id:'black-myth',    name:'Black Myth: Wukong',  icon:'🐒',cat:'AAA',    demand:'ultra', dlss:true,rt:true},
+  {id:'monster-hunter',name:'Monster Hunter Wilds',icon:'🐉',cat:'AAA',    demand:'high',  dlss:true,rt:true},
+];
+
+// ════════════════════════════════════════════════════════════
+//  FPS BASELINES (RTX 3060 = score 100)
+//  Source: NVIDIA benchmarks + GPU performance scaling
+// ════════════════════════════════════════════════════════════
+const FPS_BASE = {
+  'cs2':           {'1080p':220,'1440p':148,'4k':80},
+  'valorant':      {'1080p':340,'1440p':230,'4k':130},
+  'fortnite':      {'1080p':148,'1440p':95, '4k':52},
+  'apex':          {'1080p':175,'1440p':112,'4k':60},
+  'lol':           {'1080p':400,'1440p':310,'4k':200},
+  'gta6':          {'1080p':42, '1440p':24, '4k':12},
+  'cyberpunk':     {'1080p':38, '1440p':20, '4k':10},
+  'elden-ring':    {'1080p':60, '1440p':40, '4k':24},
+  'black-myth':    {'1080p':34, '1440p':18, '4k':9 },
+  'monster-hunter':{'1080p':52, '1440p':30, '4k':16},
+};
+// DLSS 4 Multi Frame Gen average multiplier (from NVIDIA: 5x at 1080p, 5.6x at 1440p)
+const DLSS_MULT = {'1080p':5.0,'1440p':5.6,'4k':6.2};
+
+// Sweet-spot resolution
+const SWEET_SPOT = {
+  rtx5090:'4K',rtx5090laptop:'4K',
+  rtx5080:'4K',rtx5080laptop:'4K',
+  rtx5070ti:'1440p',rtx5070tilapt:'1440p',
+  rtx5070:'1440p',  rtx5070laptop:'1440p',
+  rtx5060ti:'1080p',rtx5060ti8:'1080p',
+  rtx5060:'1080p',  rtx5060laptop:'1080p',
+  rtx5050:'1080p',  rtx5050laptop:'1080p',
+};
+
+const CATEGORIES = ['All','Esports','AAA'];
+let selectedGames = new Set();
+let activeCat = 'All';
+let isLaptop = false;
+
+// ════════════════════════════════════════════════════════════
+//  GPU DETECTION
+// ════════════════════════════════════════════════════════════
+function gpuSync(){
+  try{
+    const c=document.createElement('canvas');
+    const gl=c.getContext('webgl2',{powerPreference:'high-performance'})||c.getContext('webgl',{powerPreference:'high-performance'});
+    if(!gl)return null;
+    const ext=gl.getExtension('WEBGL_debug_renderer_info');
+    return ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+  }catch{return null;}
+}
+async function gpuAsync(){
+  if(typeof navigator.gpu!=='undefined'){
+    try{
+      const a=await navigator.gpu.requestAdapter({powerPreference:'high-performance'});
+      if(a){
+        let info=a.info;
+        if(!info&&a.requestAdapterInfo)try{info=await a.requestAdapterInfo();}catch{}
+        if(info){const n=info.description||info.device;if(n&&n.trim().length>2)return n.trim();}
+      }
+    }catch{}
+  }
+  return gpuSync();
+}
+
+const GPU_MAP=[
+  ['rtx 5090 laptop','rtx5090laptop'],['rtx 5080 laptop','rtx5080laptop'],
+  ['rtx 5070 ti laptop','rtx5070tilapt'],['rtx 5070 laptop','rtx5070laptop'],['rtx 5060 laptop','rtx5060laptop'],
+  ['rtx 4090 laptop','rtx4090laptop'],['rtx 4080 laptop','rtx4080laptop'],
+  ['rtx 4070 ti laptop','rtx4070tilapt'],['rtx 4070 laptop','rtx4070laptop'],
+  ['rtx 4060 ti laptop','rtx4060tilapt'],['rtx 4060 laptop','rtx4060laptop'],
+  ['rtx 4050 laptop','rtx4050laptop'],
+  ['rtx 3080 ti laptop','rtx3080tilapt'],['rtx 3080 laptop','rtx3080laptop'],
+  ['rtx 3070 ti laptop','rtx3070tilapt'],['rtx 3070 laptop','rtx3070laptop'],['rtx 3060 laptop','rtx3060laptop'],
+  ['rtx 5090','rtx5090'],['rtx 5080','rtx5080'],
+  ['rtx 5070 ti','rtx5070ti'],['rtx 5070','rtx5070'],
+  ['rtx 5060 ti','rtx5060ti'],['rtx 5060','rtx5060'],['rtx 5050','rtx5050'],
+  ['rtx 4090','rtx4090'],['rtx 4080 super','rtx4080super'],['rtx 4080','rtx4080'],
+  ['rtx 4070 ti super','rtx4070tisuper'],['rtx 4070 ti','rtx4070ti'],
+  ['rtx 4070 super','rtx4070super'],['rtx 4070','rtx4070'],
+  ['rtx 4060 ti','rtx4060ti'],['rtx 4060','rtx4060'],
+  ['rtx 3090 ti','rtx3090ti'],['rtx 3090','rtx3090'],
+  ['rtx 3080 ti','rtx3080ti'],['rtx 3080','rtx3080'],
+  ['rtx 3070 ti','rtx3070ti'],['rtx 3070','rtx3070'],
+  ['rtx 3060 ti','rtx3060ti'],['rtx 3060','rtx3060'],['rtx 3050','rtx3050'],
+  ['rtx 2080 ti','rtx2080ti'],['rtx 2080 super','rtx2080super'],['rtx 2080','rtx2080'],
+  ['rtx 2070 super','rtx2070super'],['rtx 2070','rtx2070'],
+  ['rtx 2060 super','rtx2060super'],['rtx 2060','rtx2060'],
+  ['gtx 1080 ti','gtx1080ti'],['gtx 1080','gtx1080'],
+  ['gtx 1070 ti','gtx1070ti'],['gtx 1070','gtx1070'],
+  ['gtx 1660 super','gtx1660super'],['gtx 1660 ti','gtx1660ti'],['gtx 1660','gtx1660'],
+  ['gtx 1650 super','gtx1650super'],['gtx 1650','gtx1650'],
+  ['gtx 1060 3gb','gtx1060_3'],['gtx 1060','gtx1060'],
+  ['gtx 1050 ti','gtx1050ti'],['gtx 1050','gtx1050'],
+  ['rx 7900 xtx','amd-rx7900xtx'],['rx 7900 xt','amd-rx7900xt'],
+  ['rx 7800 xt','amd-rx7800xt'],['rx 7700 xt','amd-rx7700xt'],['rx 7600','amd-rx7600'],
+  ['rx 6800 xt','amd-rx6800xt'],['rx 6700 xt','amd-rx6700xt'],
+  ['arc b580','intel-b580'],['arc a770','intel-a770'],['arc a750','intel-a750'],
+  ['intel uhd','integrated'],['intel iris','integrated'],
+  ['amd radeon graphics','integrated'],['apple m','integrated'],
+];
+function matchGPU(r){
+  if(!r)return null;
+  const l=r.toLowerCase();
+  for(const[s,k]of GPU_MAP)if(l.includes(s))return k;
+  return null;
+}
+function gpuClass(key){
+  if(!key)return null;
+  const k=key.replace(/laptop|lapt|super/gi,'');
+  const m=k.match(/(\d{2})(ti)?$/i);
+  return m?m[1]+(m[2]?'ti':''):null;
+}
+function rtx50equiv(cls,lap){
+  return({'90':lap?'rtx5090laptop':'rtx5090','80':lap?'rtx5080laptop':'rtx5080',
+           '70ti':lap?'rtx5070tilapt':'rtx5070ti','70':lap?'rtx5070laptop':'rtx5070',
+           '60ti':lap?'rtx5070laptop':'rtx5060ti','60':lap?'rtx5060laptop':'rtx5060',
+           '50':lap?'rtx5060laptop':'rtx5060'})[cls]||null;
+}
+
+async function checkLaptop(rend){
+  const r=(rend||'').toLowerCase();
+  if(r.includes('laptop'))return true;
+  if('getBattery'in navigator){
+    try{const b=await navigator.getBattery();
+      if(b.dischargingTime!==Infinity)return true;
+      if(isFinite(b.chargingTime)&&b.chargingTime>0)return true;
+      if(b.level<1&&b.charging)return true;
+    }catch{}
+  }
+  if(navigator.maxTouchPoints>0&&window.screen.width<=1920)return true;
+  return false;
+}
+
+function filterDropdown(lap,detected){
+  if(detected)return;
+  document.querySelectorAll('#current-gpu optgroup').forEach(og=>{
+    const l=og.label.toLowerCase();
+    const isLap=l.includes('laptop');
+    const isDsk=!isLap&&!l.includes('other')&&!l.includes('integrated');
+    og.style.display=(lap&&isDsk)||((!lap)&&isLap)?'none':'';
+  });
+  document.getElementById('gpu-badge').textContent=lap?'💻 Laptop detected — showing laptop GPU options':'🖥️ Desktop detected — showing desktop GPU options';
+  document.getElementById('gpu-badge').style.color='var(--tm)';
+}
+
+// ════════════════════════════════════════════════════════════
+//  FORM FACTOR
+// ════════════════════════════════════════════════════════════
+function setFormFactor(lap, autoDetected=false){
+  isLaptop=lap;
+  document.getElementById('ff-desktop').classList.toggle('active',!lap);
+  document.getElementById('ff-laptop').classList.toggle('active',lap);
+  const note=document.getElementById('ff-note');
+  if(note){
+    if(autoDetected){
+      note.textContent=lap?'💻 Auto-detected as Laptop — click Desktop above to override.'
+                          :'🖥️ Auto-detected as Desktop — click Laptop above to override.';
+      note.style.color='var(--tm)';
+    } else {
+      note.textContent='Detecting GPU…';
+      note.style.color='var(--td)';
+      detectSpecs(/*skipFormFactor=*/true);
+    }
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  SPEC DETECTION
+// ════════════════════════════════════════════════════════════
+const SPEC_FIELDS=[
+  {key:'cpu',   label:'CPU',         fn:()=>{const u=navigator.userAgent;return/Intel/i.test(u)?'Intel (via UA)':/AMD/i.test(u)?'AMD (via UA)':navigator.platform||'Unknown';}},
+  {key:'ram',   label:'RAM',         fn:()=>navigator.deviceMemory?`≥ ${navigator.deviceMemory} GB`:'Not exposed'},
+  {key:'cores', label:'CPU Cores',   fn:()=>navigator.hardwareConcurrency?`${navigator.hardwareConcurrency} logical`:'Unknown'},
+  {key:'gpu',   label:'GPU',         fn:()=>gpuSync()||'Detecting…'},
+  {key:'res',   label:'Display',     fn:()=>`${screen.width}×${screen.height} (${devicePixelRatio}x)`},
+  {key:'os',    label:'OS',          fn:()=>{const u=navigator.userAgent;return/Windows NT 1/.test(u)?'Windows 10/11':/Mac OS/.test(u)?'macOS':/Linux/.test(u)?'Linux':'Unknown';}},
+];
+
+function detectSpecs(skipFormFactor=false){
+  const grid=document.getElementById('spec-grid');
+  grid.innerHTML='';
+  const divs={};
+  SPEC_FIELDS.forEach(f=>{
+    const d=document.createElement('div');d.className='spec-item';
+    d.innerHTML=`<label>${f.label}</label><div class="val loading">Detecting…</div>`;
+    grid.appendChild(d);divs[f.key]=d;
+    if(f.key!=='gpu'){
+      setTimeout(()=>{d.querySelector('.val').textContent=f.fn();d.querySelector('.val').classList.remove('loading');},150+Math.random()*350);
+    }
+  });
+  const sel=document.getElementById('current-gpu');
+  const badge=document.getElementById('gpu-badge');
+  gpuAsync().then(rend=>{
+    if(divs.gpu){divs.gpu.querySelector('.val').textContent=rend||'Unavailable';divs.gpu.querySelector('.val').classList.remove('loading');}
+    const key=matchGPU(rend);
+    if(key){
+      sel.value=key;
+      const n=GPU_DB[key]?.name||key;
+      badge.textContent=`✓ Auto-detected: ${n}${GPU_DB[key]?.laptop?' (Laptop GPU)':''}`;
+      badge.style.color='var(--g)';
+    }else if(rend){
+      badge.textContent=`Detected: "${rend}" — select manually`;
+      badge.style.color='var(--tm)';sel.value='';
+    }else{
+      badge.textContent='Could not auto-detect — select manually';
+      badge.style.color='var(--td)';
+    }
+    if(skipFormFactor){
+      // Form factor was manually chosen — just filter the dropdown and update note
+      filterDropdown(isLaptop,!!key);
+      const note=document.getElementById('ff-note');
+      if(note){
+        note.textContent=isLaptop?'💻 Laptop — showing laptop GPUs.':'🖥️ Desktop — showing desktop GPUs.';
+        note.style.color='var(--g)';
+      }
+    } else {
+      checkLaptop(rend).then(res=>{
+        setFormFactor(res, /*autoDetected=*/true);
+        filterDropdown(res,!!key);
+      });
+    }
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  GAMES UI
+// ════════════════════════════════════════════════════════════
+function initTabs(){
+  const c=document.getElementById('cat-tabs');c.innerHTML='';
+  CATEGORIES.forEach(cat=>{
+    const b=document.createElement('button');b.className='tab'+(cat==='All'?' active':'');
+    b.textContent=cat;b.onclick=()=>{activeCat=cat;document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));b.classList.add('active');renderGames();};
+    c.appendChild(b);
+  });
+}
+function renderGames(){
+  const q=document.getElementById('game-search').value.toLowerCase();
+  const g=document.getElementById('games-grid');g.innerHTML='';
+  const list=GAMES.filter(x=>(activeCat==='All'||x.cat===activeCat)&&(!q||x.name.toLowerCase().includes(q)));
+  if(!list.length){g.innerHTML='<div style="color:var(--td);font-size:.82rem;padding:10px">No matches.</div>';return;}
+  list.forEach(x=>{
+    const c=document.createElement('div');c.className='game-card'+(selectedGames.has(x.id)?' selected':'');
+    c.innerHTML=`<span class="gi">${x.icon}</span><span class="gn">${x.name}</span>
+      <div class="tags-row">
+        <span class="gt">${x.demand.toUpperCase()}</span>
+        ${x.dlss?'<span class="gt dlss">DLSS 4</span>':''}
+        ${x.rt?'<span class="gt dlss">RT</span>':''}
+        ${x.reflex?'<span class="gt reflex">Reflex</span>':''}
+      </div>`;
+    c.onclick=()=>{if(selectedGames.has(x.id))selectedGames.delete(x.id);else selectedGames.add(x.id);c.classList.toggle('selected');updateSummary();};
+    g.appendChild(c);
+  });
+}
+function updateSummary(){
+  const n=selectedGames.size;
+  document.getElementById('sel-summary').innerHTML=n===0?'0 selected':`<span>${n}</span> selected — ${[...selectedGames].map(id=>GAMES.find(g=>g.id===id)?.name).filter(Boolean).slice(0,4).join(', ')}${n>4?'…':''}`;
+}
+
+// ════════════════════════════════════════════════════════════
+//  FPS HELPERS
+// ════════════════════════════════════════════════════════════
+function estimateFPS(gpuKey,gameId,res){
+  const base=FPS_BASE[gameId];const gpu=GPU_DB[gpuKey];
+  if(!base||!gpu||gpu.score<=0)return null;
+  return Math.round(base[res]*(gpu.score/100));
+}
+function dlssFPS(gpuKey,gameId,res){
+  const game=GAMES.find(g=>g.id===gameId);
+  if(!game?.dlss)return null;
+  const native=estimateFPS(gpuKey,gameId,res);
+  if(!native)return null;
+  return Math.round(native*DLSS_MULT[res]);
+}
+
+// ════════════════════════════════════════════════════════════
+//  RECOMMENDATION ENGINE
+// ════════════════════════════════════════════════════════════
+const DEMAND_W={'low':1,'medium':2,'high':3,'ultra':4};
+const RES_W={'1080p':1,'1440p':1.4,'4k':2.2};
+const QUAL_W={'competitive':.8,'high':1,'ultra':1.4};
+
+function reqScore(){
+  if(!selectedGames.size)return 120;
+  const games=[...selectedGames].map(id=>GAMES.find(g=>g.id===id)).filter(Boolean);
+  const md=Math.max(...games.map(g=>DEMAND_W[g.demand]));
+  const rt=games.some(g=>g.rt);
+  let b=80+md*30;
+  b*=RES_W[document.getElementById('target-res').value];
+  b*=QUAL_W[document.getElementById('target-quality').value];
+  if(rt)b*=1.25;
+  return Math.round(b);
+}
+
+function generate(){
+  if(!selectedGames.size){alert('Select at least one game.');return;}
+  const res=document.getElementById('target-res').value;
+  const qual=document.getElementById('target-quality').value;
+  const curKey=document.getElementById('current-gpu').value;
+  const curGPU=GPU_DB[curKey]||null;
+  const selGames=[...selectedGames].map(id=>GAMES.find(g=>g.id===id)).filter(Boolean);
+
+  const cls=gpuClass(curKey);
+  const cap=getUpgradeCap(cls); // null = no cap
+
+  let pool=(isLaptop?LAPTOP_UPGRADE_GPUS:UPGRADE_GPUS)
+    .map(u=>({...u,gpu:GPU_DB[u.id]})).filter(u=>u.gpu);
+  // Apply upgrade path cap
+  if(cap) pool=pool.filter(u=>cap.has(u.id));
+  pool.sort((a,b)=>a.gpu.score-b.gpu.score);
+
+  const req=reqScore();
+  let shown=pool.filter(u=>u.gpu.score>=req*.95);
+  if(shown.length<3)shown=pool.slice(-3);else shown=shown.slice(0,3);
+
+  // Bubble inventory-push GPUs to top (within the shown set)
+  shown.sort((a,b)=>{
+    const ai=INVENTORY_PUSH.has(a.id)?0:1;
+    const bi=INVENTORY_PUSH.has(b.id)?0:1;
+    return ai-bi;
+  });
+
+  // Class-same upgrade: if cap allows it, ensure same-class equiv surfaces first
+  const equiv=cls?rtx50equiv(cls,isLaptop):null;
+  if(equiv&&(!cap||cap.has(equiv))){
+    const i=shown.findIndex(u=>u.id===equiv);
+    if(i>0){const[x]=shown.splice(i,1);shown.unshift(x);}
+    else if(i===-1){const e=pool.find(u=>u.id===equiv);if(e){shown=[e,...shown.slice(0,2)];}}
+  }
+  shown=shown.slice(0,3).map((u,i)=>({...u,isTop:i===0}));
+
+  // ── Verdict ──
+  const vArea=document.getElementById('verdict-area');
+  if(curGPU){
+    const d=shown[0].gpu.score-curGPU.score;
+    const pct=Math.round((d/curGPU.score)*100);
+    const em=d>80?'🚀':d>30?'⚡':'↗️';
+    const msg=d>100?'Generational leap — completely different experience.'
+      :d>60?'Massive upgrade — night and day difference.'
+      :d>30?'Significant upgrade — big FPS and quality gains.'
+      :d>10?'Solid upgrade — meaningful improvement for your use case.'
+      :'Modest upgrade — consider if the current card meets your needs.';
+    vArea.innerHTML=`<div class="verdict"><div class="vi">${em}</div><div class="vt"><strong>${curGPU.name} → ${shown[0].gpu.name}</strong><span>~${pct>0?'+'+pct:pct}% performance &nbsp;·&nbsp; ${msg}</span></div></div>`;
+  }else{vArea.innerHTML='';}
+
+  // ── FPS Panel ──
+  const demandOrder=['ultra','high','medium','low'];
+  const topGames=[...selGames].sort((a,b)=>demandOrder.indexOf(a.demand)-demandOrder.indexOf(b.demand)).slice(0,3);
+  const fpsCont=document.getElementById('fps-content');
+  fpsCont.innerHTML='';
+  const recId=shown[0].id;
+  const maxFPS=600;// bar reference scale
+
+  topGames.forEach(game=>{
+    const curFPS=curGPU?estimateFPS(curKey,game.id,res):null;
+    const recNative=estimateFPS(recId,game.id,res);
+    const recDLSS=dlssFPS(recId,game.id,res);
+    if(!recNative)return;
+
+    const block=document.createElement('div');block.className='fps-game-block';
+    const dlssLabel=game.dlss?'<span class="fgdlss">DLSS 4</span>':'';
+    let html=`<div class="fps-game-title"><span class="fgi">${game.icon}</span><span class="fgn">${game.name} @ ${res} ${qual}</span>${dlssLabel}</div>`;
+    const scaleMax=recDLSS?Math.min(recDLSS*1.05,maxFPS*2):Math.max(recNative*1.2,200);
+
+    if(curFPS){
+      const w=Math.min((curFPS/scaleMax)*100,100);
+      html+=`<div class="fps-row"><span class="fps-label">Your GPU (${GPU_DB[curKey]?.name.replace('GeForce ','').replace(' Laptop GPU','')||'Current'})</span><div class="fps-bar-track"><div class="fps-bar-fill current" style="width:0%" data-w="${w}%"></div></div><span class="fps-num current">${curFPS} FPS</span></div>`;
+    }
+    {
+      const w=Math.min((recNative/scaleMax)*100,100);
+      const n=GPU_DB[recId]?.name.replace('GeForce ','').replace(' Laptop GPU','');
+      html+=`<div class="fps-row"><span class="fps-label">${n} (native)</span><div class="fps-bar-track"><div class="fps-bar-fill native" style="width:0%" data-w="${w}%"></div></div><span class="fps-num native">${recNative} FPS</span></div>`;
+    }
+    if(recDLSS){
+      const w=Math.min((recDLSS/scaleMax)*100,100);
+      const n=GPU_DB[recId]?.name.replace('GeForce ','').replace(' Laptop GPU','');
+      html+=`<div class="fps-row"><span class="fps-label">${n} + DLSS 4 MFG ⚡</span><div class="fps-bar-track"><div class="fps-bar-fill dlss" style="width:0%" data-w="${w}%"></div></div><span class="fps-num dlss">${recDLSS} FPS</span></div>`;
+      html+=`<div class="fps-dlss-note">DLSS 4 Multi Frame Gen generates <span>up to ${DLSS_MULT[res]}× frames</span> using AI — RTX 50 series exclusive. Source: NVIDIA.</div>`;
+    }
+    block.innerHTML=html;
+    fpsCont.appendChild(block);
+  });
+
+  // ── Tech Showcase ──
+  const techs=[
+    {icon:`<svg viewBox="0 0 36 36" fill="none"><rect x="2" y="2" width="14" height="14" rx="2" fill="none" stroke="#76b900" stroke-width="1.5"/><rect x="20" y="2" width="14" height="14" rx="2" fill="#76b900" fill-opacity=".2" stroke="#76b900" stroke-width="1.5"/><rect x="2" y="20" width="14" height="14" rx="2" fill="#76b900" fill-opacity=".2" stroke="#76b900" stroke-width="1.5"/><rect x="20" y="20" width="14" height="14" rx="2" fill="#76b900" stroke="#76b900" stroke-width="1.5"/></svg>`,
+     name:'DLSS 4 Super Resolution',mult:`Up to 8×`,multLabel:'performance over native',
+     desc:'AI-powered upscaling using 5th-gen Tensor Cores. Renders at lower resolution and reconstructs a full, sharp image — matching or exceeding native quality.',
+     badge:'RTX 20+ Supported',excl:false},
+    {icon:`<svg viewBox="0 0 36 36" fill="none"><rect x="2" y="10" width="8" height="16" rx="1.5" fill="#76b900" fill-opacity=".3" stroke="#76b900" stroke-width="1.5"/><rect x="14" y="6" width="8" height="24" rx="1.5" fill="#76b900" fill-opacity=".6" stroke="#76b900" stroke-width="1.5"/><rect x="26" y="2" width="8" height="32" rx="1.5" fill="#76b900" stroke="#76b900" stroke-width="1.5"/><path d="M10 18h4M22 18h4" stroke="#76b900" stroke-width="1.5" stroke-dasharray="2 1"/></svg>`,
+     name:'Multi Frame Generation',mult:`Up to 5×`,multLabel:'generated AI frames per render',
+     desc:'Generates up to 5 additional frames per real rendered frame using AI. Exclusive to RTX 50 Series Blackwell architecture with 5th-gen Tensor Cores.',
+     badge:'RTX 50 Exclusive',excl:true},
+    {icon:`<svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="14" stroke="#76b900" stroke-width="1.5" fill="none"/><path d="M18 4 L22 18 L18 32 L14 18 Z" fill="#76b900" fill-opacity=".3"/><circle cx="18" cy="18" r="4" fill="#76b900"/><path d="M4 18h6M26 18h6M18 4v6M18 26v6" stroke="#76b900" stroke-width="1.5" opacity=".6"/></svg>`,
+     name:'4th Gen Ray Tracing',mult:`4th Gen`,multLabel:'RT cores — up to 171 RT TFLOPS',
+     desc:'Physically accurate light simulation: shadows, reflections, global illumination. RTX 50 Series RT cores deliver up to 3× more ray tracing performance than RTX 30.',
+     badge:'RTX 20+ Supported',excl:false},
+    {icon:`<svg viewBox="0 0 36 36" fill="none"><circle cx="18" cy="18" r="14" stroke="#76b900" stroke-width="1.5" fill="none" stroke-dasharray="3 2"/><circle cx="18" cy="18" r="8" stroke="#76b900" stroke-width="1.5" fill="none"/><circle cx="18" cy="18" r="3" fill="#76b900"/><path d="M18 4v4M18 28v4M4 18h4M28 18h4" stroke="#76b900" stroke-width="1.5"/><path d="M10 10l2.5 2.5M23.5 23.5l2.5 2.5M26 10l-2.5 2.5M12.5 23.5l-2.5 2.5" stroke="#76b900" stroke-width="1" opacity=".5"/></svg>`,
+     name:'NVIDIA Reflex',mult:`Up to 58%`,multLabel:'system latency reduction',
+     desc:'Optimizes the GPU-CPU rendering pipeline for minimal end-to-end latency. Faster target acquisition, quicker reactions, and improved aim precision in competitive titles.',
+     badge:'Supported in CS2, Valorant, Apex & more',excl:false},
+  ];
+  const tg=document.getElementById('tech-grid');tg.innerHTML='';
+  techs.forEach(t=>{
+    const d=document.createElement('div');d.className='tech-card';
+    d.innerHTML=`<div class="tc-icon">${t.icon}</div>
+      <div class="tc-mult">${t.mult}</div>
+      <div class="tc-mult-label">${t.multLabel}</div>
+      <div class="tc-name" style="margin-top:8px">${t.name}</div>
+      <div class="tc-desc">${t.desc}</div>
+      <span class="tc-badge ${t.excl?'exclusive':'supported'}">${t.badge}</span>`;
+    tg.appendChild(d);
+  });
+
+  // ── Reasoning ──
+  const demandLabel=['low','medium','high','ultra'].reverse().find(d=>selGames.some(g=>g.demand===d))||'medium';
+  const hasDLSS=selGames.some(g=>g.dlss);
+  const hasRT=selGames.some(g=>g.rt);
+  const hasReflex=selGames.some(g=>g.reflex);
+  const capLabel=cap?(['rtx5060ti8','rtx5060ti','rtx5060','rtx5050'].some(id=>cap.has(id))&&!cap.has('rtx5080')?
+    (cap.has('rtx5070')?'60–70 class':'50–60 Ti class'):'70–80 class'):null;
+  document.getElementById('reasoning-area').innerHTML=`<div class="reasoning">
+    <h3>Why these picks?</h3>
+    <p>Your ${selGames.length} selected title${selGames.length>1?'s':''} push <strong>${demandLabel}-demand</strong> workloads at <strong>${res} ${qual}</strong>.
+    ${hasRT?'Several titles use <strong>hardware Ray Tracing</strong> — RTX 50\'s 4th-gen RT cores handle this far more efficiently.':''}
+    ${hasDLSS?'Your games support <strong>DLSS 4</strong> — Multi Frame Generation is an RTX 50 exclusive that multiplies framerate at minimal latency cost.':''}
+    ${hasReflex?'Your competitive games support <strong>NVIDIA Reflex</strong> — it optimizes the render pipeline to reduce system latency, giving you faster target acquisition and reaction time.':''}
+    ${cls&&capLabel?`Based on your current GPU class, we're showing the natural upgrade path (${capLabel}) — the sweet spot that maximizes your performance delta.`:''}</p>
+    <p>All recommendations are <strong>RTX 50 Series (Blackwell)</strong>${isLaptop?' Laptop GPU variants':''} with 5th-gen Tensor Cores, DLSS 4 Multi Frame Generation, and GDDR7 memory.</p>
+  </div>`;
+
+  // ── GPU Cards ──
+  const cc=document.getElementById('gpu-cards');cc.innerHTML='';
+  shown.forEach(u=>{
+    const g=u.gpu;
+    const pct=Math.round((g.score/470)*100);
+    const sw=SWEET_SPOT[u.id];
+    const classMatch=equiv&&u.id===equiv&&cls?`<span class="tag hl">Same class as your ${cls.toUpperCase()}</span>`:'';
+    const tagHTML=u.tags.map(t=>`<span class="tag hl">${t}</span>`).join('')+
+      u.features.map(f=>`<span class="tag">${f}</span>`).join('');
+    const invPush=INVENTORY_PUSH.has(u.id);
+    const card=document.createElement('div');card.className='gpu-card'+(u.isTop?' top-pick':'');
+    card.innerHTML=`
+      ${invPush?'<div class="inv-badge">✦ Available Now</div>':''}
+      <div class="gpu-family">RTX 50 Series · Blackwell${isLaptop?' · Laptop GPU':''}</div>
+      <div class="gpu-arch">GB20x · 5th Gen Tensor · 4th Gen RT · GDDR7</div>
+      <h3 style="font-size:1.35rem;margin-bottom:4px;margin-top:6px">${g.name}</h3>
+      ${sw?`<div style="font-size:.78rem;color:var(--g);font-weight:700;margin-bottom:14px">🎯 Sweet spot: ${sw} Ultra</div>`:'<div style="margin-bottom:14px"></div>'}
+      <div class="gpu-card-inner">
+        <div>
+          <div class="gpu-stat-grid">
+            <div class="gpu-stat"><label>CUDA Cores</label><div class="sv">${g.cuda.toLocaleString()}</div></div>
+            <div class="gpu-stat"><label>VRAM</label><div class="sv">${g.vram} GB GDDR7</div></div>
+            <div class="gpu-stat"><label>Bandwidth</label><div class="sv">${g.bw} GB/s</div></div>
+            <div class="gpu-stat"><label>TDP</label><div class="sv">${g.tdp} W</div></div>
+            <div class="gpu-stat highlight"><label>AI TOPS</label><div class="sv">${g.ai.toLocaleString()}</div></div>
+            <div class="gpu-stat highlight"><label>RT TFLOPS</label><div class="sv">${g.rt}</div></div>
+          </div>
+        </div>
+        <div>
+          <div class="perf-wrap" style="margin-bottom:14px">
+            <div class="pl"><span>Performance Index</span><span>${g.score}</span></div>
+            <div class="perf-bar" style="height:8px"><div class="perf-bar-fill" style="width:0%" data-w="${pct}%"></div></div>
+          </div>
+          <div class="tags-wrap" style="margin-bottom:14px">${classMatch}${tagHTML}</div>
+          ${g.price>0?`<div class="gpu-price" style="font-size:1.2rem">$${g.price}<small>MSRP</small></div>`:''}
+        </div>
+      </div>`;
+    cc.appendChild(card);
+  });
+
+  // Animate all bars
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    document.querySelectorAll('[data-w]').forEach(el=>{el.style.width=el.dataset.w;});
+  }));
+
+  goTo(3);
+}
+
+// ════════════════════════════════════════════════════════════
+//  NAVIGATION
+// ════════════════════════════════════════════════════════════
+function goTo(n){
+  ['specs','games','results'].forEach((s,i)=>document.getElementById(`section-${s}`).classList.toggle('visible',i+1===n));
+  [1,2,3].forEach(i=>{const s=document.getElementById(`step${i}`);s.classList.remove('active','done');if(i===n)s.classList.add('active');else if(i<n)s.classList.add('done');});
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+// ════════════════════════════════════════════════════════════
+//  INIT
+// ════════════════════════════════════════════════════════════
+detectSpecs();
+initTabs();
+renderGames();
+</script>
+</body>
+</html>
